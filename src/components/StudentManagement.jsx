@@ -18,6 +18,11 @@ import {
   regenerateStudentActivation,
   updateStudentSettings,
 } from '../services/adminService.js'
+import {
+  academicTermReferenceDate,
+  isAcademicTermEnded,
+  pickDefaultAcademicTermId,
+} from '../lib/academicTerm.js'
 
 const initialForm = {
   studentId: '',
@@ -45,7 +50,7 @@ function FieldError({ message }) {
 }
 
 export default function StudentManagement({ dashboard, onCountChange }) {
-  const [termId, setTermId] = useState(dashboard.terms[0]?.id || '')
+  const [termId, setTermId] = useState(() => pickDefaultAcademicTermId(dashboard.terms))
   const [students, setStudents] = useState([])
   const [form, setForm] = useState(initialForm)
   const [errors, setErrors] = useState({})
@@ -69,6 +74,7 @@ export default function StudentManagement({ dashboard, onCountChange }) {
       const data = await loadStudents({
         classId: dashboard.classInfo.id,
         academicTermId: termId,
+        referenceDate: academicTermReferenceDate(selectedTerm),
       })
       setStudents(data)
       onCountChange?.(data.length)
@@ -78,7 +84,7 @@ export default function StudentManagement({ dashboard, onCountChange }) {
     } finally {
       setLoading(false)
     }
-  }, [dashboard.classInfo.id, onCountChange, termId])
+  }, [dashboard.classInfo.id, onCountChange, selectedTerm, termId])
 
   useEffect(() => {
     load()
@@ -135,8 +141,8 @@ export default function StudentManagement({ dashboard, onCountChange }) {
   function startEditing(student) {
     setEditingStudent(student)
     setEditForm({
-      mathGroup: student.mathGroup,
-      englishGroup: student.englishGroup,
+      mathGroup: ['A', 'B'].includes(student.mathGroup) ? student.mathGroup : '',
+      englishGroup: ['A', 'B'].includes(student.englishGroup) ? student.englishGroup : '',
       isHomeworkLeader: student.isHomeworkLeader,
       helperAssignments: student.helperAssignments,
     })
@@ -168,6 +174,10 @@ export default function StudentManagement({ dashboard, onCountChange }) {
 
   async function saveSettings() {
     if (!editingStudent || !editForm) return
+    if (!['A', 'B'].includes(editForm.mathGroup) || !['A', 'B'].includes(editForm.englishGroup)) {
+      setNotice({ type: 'error', message: '請先完成數學與英語分組，再儲存本學期設定。' })
+      return
+    }
     setUpdating(true)
     setNotice(null)
     try {
@@ -253,7 +263,9 @@ export default function StudentManagement({ dashboard, onCountChange }) {
           <span>查看學期</span>
           <select value={termId} onChange={(event) => { setTermId(event.target.value); setEditingStudent(null); setActivation(null) }}>
             {dashboard.terms.map((term) => (
-              <option value={term.id} key={term.id}>第 {term.semester} 學期</option>
+              <option value={term.id} key={term.id}>
+                第 {term.semester} 學期{term.id === pickDefaultAcademicTermId(dashboard.terms) ? '（目前）' : ''}
+              </option>
             ))}
           </select>
         </label>
@@ -282,8 +294,8 @@ export default function StudentManagement({ dashboard, onCountChange }) {
           </div>
 
           <div className="student-settings-grid">
-            <label><span>數學分組</span><select value={editForm.mathGroup} onChange={(event) => setEditForm({ ...editForm, mathGroup: event.target.value })}><option value="A">數學 A 組</option><option value="B">數學 B 組</option></select></label>
-            <label><span>英語分組</span><select value={editForm.englishGroup} onChange={(event) => setEditForm({ ...editForm, englishGroup: event.target.value })}><option value="A">英語 A 組</option><option value="B">英語 B 組</option></select></label>
+            <label><span>數學分組</span><select value={editForm.mathGroup} onChange={(event) => setEditForm({ ...editForm, mathGroup: event.target.value })}><option value="">請選擇</option><option value="A">數學 A 組</option><option value="B">數學 B 組</option></select></label>
+            <label><span>英語分組</span><select value={editForm.englishGroup} onChange={(event) => setEditForm({ ...editForm, englishGroup: event.target.value })}><option value="">請選擇</option><option value="A">英語 A 組</option><option value="B">英語 B 組</option></select></label>
             <label className="homework-leader-toggle">
               <input type="checkbox" checked={editForm.isHomeworkLeader} onChange={(event) => setEditForm({ ...editForm, isHomeworkLeader: event.target.checked })} />
               <span><strong>全班作業長</strong><small>可協助輸入各科作業內容</small></span>
@@ -307,9 +319,10 @@ export default function StudentManagement({ dashboard, onCountChange }) {
           </fieldset>
 
           <div className="student-settings-actions">
+            {isAcademicTermEnded(selectedTerm) && <span className="student-term-ended-hint">此學期已結束，只能查看，不能再修改設定。</span>}
             {!editingStudent.activated && <button className="regenerate-button" type="button" disabled={updating} onClick={regenerateActivation}><RotateCcw aria-hidden="true" />重新產生啟用碼</button>}
             {editingStudent.activated && <button className="regenerate-button" type="button" disabled={updating} onClick={createPasswordReset}><KeyRound aria-hidden="true" />產生密碼重設碼</button>}
-            <button className="approve-button" type="button" disabled={updating} onClick={saveSettings}><Save aria-hidden="true" />{updating ? '儲存中…' : '儲存本學期設定'}</button>
+            <button className="approve-button" type="button" disabled={updating || isAcademicTermEnded(selectedTerm)} onClick={saveSettings}><Save aria-hidden="true" />{updating ? '儲存中…' : '儲存本學期設定'}</button>
           </div>
         </section>
       )}
@@ -358,10 +371,12 @@ export default function StudentManagement({ dashboard, onCountChange }) {
           </div>
 
           <div className="student-form-note">
-            分組套用至第 {selectedTerm?.semester || '－'} 學期；不同學期可重新調整。
+            {isAcademicTermEnded(selectedTerm)
+              ? `第 ${selectedTerm?.semester || '－'} 學期已結束，只供查閱。`
+              : `分組套用至第 ${selectedTerm?.semester || '－'} 學期；不同學期可重新調整。`}
           </div>
 
-          <button className="approve-button" type="submit" disabled={saving || !termId}>
+          <button className="approve-button" type="submit" disabled={saving || !termId || isAcademicTermEnded(selectedTerm)}>
             <Plus aria-hidden="true" />{saving ? '建立中…' : '建立學生並產生啟用碼'}
           </button>
         </form>

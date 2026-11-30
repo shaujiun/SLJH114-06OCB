@@ -15,7 +15,7 @@ const statusOptions = [
   ['retest_required', '需補考'],
   ['leave', '請假待補'],
   ['official_leave', '公假待補'],
-  ['exempt', '免繳'],
+  ['exempt', '無法完成（免除）'],
 ]
 const statusLabels = new Map(statusOptions)
 
@@ -32,7 +32,7 @@ function eventDescription(event) {
   if (event.toState === 'made_up') return event.fromReason === 'retest_required' || event.toReason === 'retest_required'
     ? '改為「已補考」'
     : '改為「已補交」'
-  if (event.toState === 'waived') return '改為「免繳結案」'
+  if (event.toState === 'waived') return '改為「無法完成（免除）」結案'
   const fromLabel = statusLabels.get(event.fromReason) || event.fromReason
   const toLabel = statusLabels.get(event.toReason) || event.toReason
   return fromLabel === toLabel ? `維持「${toLabel}」` : `「${fromLabel}」改為「${toLabel}」`
@@ -150,7 +150,7 @@ export default function SubmissionTrackingPanel({ assignment, stage = 'teacher',
   return (
     <section className="submission-tracking-panel">
       <header>
-        <div><strong>{isHelperStage ? '小老師個別點收' : '個別繳交狀態'}</strong><span>可連續設定多位學生，完成後再按一次「儲存全部變更」。「免繳」不列入未繳交名單。</span></div>
+        <div><strong>{isHelperStage ? '小老師個別點收' : '個別繳交狀態'}</strong><span>可連續設定多位學生，完成後再按一次「儲存全部變更」。「無法完成（免除）」不列入未繳交名單。</span></div>
         <button type="button" aria-label="關閉繳交確認" disabled={saving} onClick={close}><X /></button>
       </header>
       {loading && <div className="submission-loading"><RefreshCw className="is-spinning" />讀取名單中…</div>}

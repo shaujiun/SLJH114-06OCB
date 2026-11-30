@@ -2,6 +2,7 @@ import { requireSupabase } from '../lib/supabase.js'
 import { loadStudentAnnouncements } from './announcementService.js'
 import { loadStudentHonors } from './honorService.js'
 import { loadStudentQuizReminders } from './quizReminderService.js'
+import { pickDefaultAcademicTermId } from '../lib/academicTerm.js'
 
 function relation(row) {
   return Array.isArray(row) ? row[0] : row
@@ -44,11 +45,8 @@ function dueDateString(value) {
   return localDateString(new Date(value))
 }
 
-export function pickDefaultTermId(terms, today = localDateString()) {
-  const current = terms.find((term) => today >= term.starts_on && today <= term.ends_on)
-  if (current) return current.id
-  const upcoming = terms.find((term) => term.starts_on > today)
-  return upcoming?.id || terms.at(-1)?.id || ''
+export function pickDefaultTermId(terms, today) {
+  return pickDefaultAcademicTermId(terms, today)
 }
 
 export function mapStudentAssignmentRow(row) {
@@ -116,7 +114,9 @@ export function groupStudentAssignments(assignments) {
 export function buildExceptionSummary(exceptions) {
   const now = Date.now()
   return {
-    openCount: exceptions.filter((item) => item.workflowState === 'open').length,
+    openCount: exceptions.filter((item) => (
+      item.workflowState === 'open' && item.currentReason !== 'exempt'
+    )).length,
     incompleteCount: exceptions.filter((item) => (item.currentReason || item.initialReason) === 'incomplete').length,
     notBroughtCount: exceptions.filter((item) => (item.currentReason || item.initialReason) === 'not_brought').length,
     lateCount: exceptions.filter((item) => item.countsAsLate).length,

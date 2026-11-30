@@ -5055,6 +5055,12 @@ footer {
   gap: 10px;
 }
 
+.student-term-ended-hint {
+  margin-right: auto;
+  color: #a33a2b;
+  font-weight: 700;
+}
+
 .student-settings-actions .approve-button {
   width: auto;
   min-width: 170px;

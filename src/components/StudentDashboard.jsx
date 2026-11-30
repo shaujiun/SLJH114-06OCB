@@ -55,7 +55,7 @@ const reasonLabels = {
   retest_required: '需補考',
   leave: '請假待補',
   official_leave: '公假待補',
-  exempt: '免繳',
+  exempt: '無法完成（免除）',
 }
 
 function formatDateTime(value) {
@@ -453,7 +453,7 @@ export default function StudentDashboard({ onExit, learningSystemUrl }) {
         <section className="student-overview-row">
           <label className="student-term-control">
             <span>查看學期</span>
-            <select value={termId} onChange={(event) => setTermId(event.target.value)}>{dashboard.terms.map((term) => <option key={term.id} value={term.id}>第 {term.semester} 學期</option>)}</select>
+            <select value={termId} onChange={(event) => setTermId(event.target.value)}>{dashboard.terms.map((term) => <option key={term.id} value={term.id}>第 {term.semester} 學期{term.id === dashboard.defaultTermId ? '（目前）' : ''}</option>)}</select>
             {selectedTerm && <small>{selectedTerm.starts_on}～{selectedTerm.ends_on}</small>}
           </label>
           <div className="student-record-table-card">

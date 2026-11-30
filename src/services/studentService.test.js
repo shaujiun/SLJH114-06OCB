@@ -12,6 +12,38 @@ import {
   mapStudentAssignmentRow,
   pickDefaultTermId,
 } from './studentService.js'
+import {
+  academicTermReferenceDate,
+  isAcademicTermEnded,
+  pickDefaultAcademicTermId,
+} from '../lib/academicTerm.js'
+
+describe('學期日期判斷', () => {
+  const terms = [
+    { id: 'term-1', starts_on: '2026-08-10', ends_on: '2026-11-15' },
+    { id: 'term-2', starts_on: '2026-11-30', ends_on: '2027-03-14' },
+  ]
+
+  it('進入第二學期後自動選擇第二學期', () => {
+    expect(pickDefaultAcademicTermId(terms, '2026-11-30')).toBe('term-2')
+  })
+
+  it('學期間隔預選下一個學期，學年結束後保留最後一學期', () => {
+    expect(pickDefaultAcademicTermId(terms, '2026-11-20')).toBe('term-2')
+    expect(pickDefaultAcademicTermId(terms, '2027-07-01')).toBe('term-2')
+  })
+
+  it('查詢分組歷史時將日期限制在該學期範圍內', () => {
+    expect(academicTermReferenceDate(terms[0], '2026-07-01')).toBe('2026-08-10')
+    expect(academicTermReferenceDate(terms[0], '2026-10-01')).toBe('2026-10-01')
+    expect(academicTermReferenceDate(terms[0], '2026-11-30')).toBe('2026-11-15')
+  })
+
+  it('可判斷已結束學期', () => {
+    expect(isAcademicTermEnded(terms[0], '2026-11-30')).toBe(true)
+    expect(isAcademicTermEnded(terms[1], '2026-11-30')).toBe(false)
+  })
+})
 
 describe('學生聯絡簿資料', () => {
   const terms = [
@@ -21,6 +53,10 @@ describe('學生聯絡簿資料', () => {
 
   it('開學前預設最近一個學期', () => {
     expect(pickDefaultTermId(terms, '2026-07-19')).toBe('term-1')
+  })
+
+  it('第二學期開始當天自動切換第二學期', () => {
+    expect(pickDefaultTermId(terms, '2026-11-30')).toBe('term-2')
   })
 
   it('保留作業的科目與分組快照', () => {
@@ -185,6 +221,21 @@ describe('學生聯絡簿資料', () => {
     expect(summary.openCount).toBe(1)
     expect(summary.incompleteCount).toBe(0)
     expect(summary.notBroughtCount).toBe(0)
+    expect(summary.lateCount).toBe(0)
+    expect(summary.visible).toHaveLength(1)
+  })
+
+  it('無法完成視為免除，不列入待處理次數', () => {
+    const summary = buildExceptionSummary([{
+      initialReason: 'exempt',
+      currentReason: 'exempt',
+      workflowState: 'open',
+      countsAsMissing: false,
+      countsAsLate: false,
+    }])
+
+    expect(summary.openCount).toBe(0)
+    expect(summary.incompleteCount).toBe(0)
     expect(summary.lateCount).toBe(0)
     expect(summary.visible).toHaveLength(1)
   })
