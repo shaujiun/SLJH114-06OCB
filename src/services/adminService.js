@@ -322,6 +322,9 @@ export async function updateStudentSettings({
     if (message.includes('invalid_helper_assignments')) {
       throw new Error('小老師設定內容有誤，請重新整理後再設定。')
     }
+    if (error.code === '23P01' || message.includes('student_group_period_no_overlap')) {
+      throw new Error('分組生效期間與既有資料重疊，請重新整理後再試；若仍出現，請通知管理者。')
+    }
     throw new Error('學生分組與幹部設定儲存失敗，請稍後再試。')
   }
   return data

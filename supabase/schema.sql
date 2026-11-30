@@ -182,6 +182,7 @@ create table if not exists public.student_subject_groups (
   constraint student_group_period_no_overlap exclude using gist (
     student_id with =,
     class_subject_id with =,
+    academic_term_id with =,
     daterange(effective_from, coalesce(effective_to, 'infinity'::date), '[]') with &&
   )
 );
