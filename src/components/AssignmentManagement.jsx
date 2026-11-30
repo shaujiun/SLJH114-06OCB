@@ -25,6 +25,7 @@ import DailyQuizReminderManagement from './DailyQuizReminderManagement.jsx'
 import SubmissionTrackingPanel from './SubmissionTrackingPanel.jsx'
 import { filterMissingStudentRows, renderMissingAssignmentPrintHtml } from '../lib/missingAssignmentReport.js'
 import { formatAssignmentDueMonthDay, isPastAssignmentDue } from '../lib/assignmentDeadline.js'
+import { pickDefaultAcademicTermId } from '../lib/academicTerm.js'
 
 function nextDay(date) {
   if (!date) return ''
@@ -123,10 +124,10 @@ export default function AssignmentManagement({
   showSubmissionOverview = false,
 }) {
   const isHelperMode = submissionStage === 'helper'
-  const firstTerm = dashboard.terms[0]
+  const defaultTermId = pickDefaultAcademicTermId(dashboard.terms)
   const firstSubject = dashboard.classSubjects[0]
   const today = localDateString()
-  const [termId, setTermId] = useState(firstTerm?.id || '')
+  const [termId, setTermId] = useState(defaultTermId)
   const [form, setForm] = useState({
     classSubjectId: firstSubject?.id || '',
     assignmentDate: today,
@@ -577,7 +578,7 @@ export default function AssignmentManagement({
           {!isHelperMode && <button className="assignment-board-launch is-missing-report" type="button" aria-expanded={showMissingReport} aria-controls="all-missing-assignment-report" onClick={() => setShowMissingReport((current) => !current)}><ListChecks aria-hidden="true" />{showMissingReport ? '收合缺交名單' : '查看缺交名單'}</button>}
           {allowAssignmentBoard && <button className="assignment-board-launch" type="button" onClick={openAssignmentBoard}><MonitorUp aria-hidden="true" />全畫面顯示作業</button>}
           {allowPreviousDayBoard && <button className="assignment-board-launch is-previous-day" type="button" onClick={openPreviousDayBoard}><CalendarSearch aria-hidden="true" />前一日聯絡簿</button>}
-          {!hideTermPicker && <label className="term-picker"><span>查看學期</span><select value={termId} onChange={(event) => changeTerm(event.target.value)}>{dashboard.terms.map((term) => <option value={term.id} key={term.id}>第 {term.semester} 學期</option>)}</select></label>}
+          {!hideTermPicker && <label className="term-picker"><span>查看學期</span><select value={termId} onChange={(event) => changeTerm(event.target.value)}>{dashboard.terms.map((term) => <option value={term.id} key={term.id}>第 {term.semester} 學期{term.id === defaultTermId ? '（目前）' : ''}</option>)}</select></label>}
         </div>}
       </div>
       {notice && <div className={`admin-notice is-${notice.type}`}>{notice.message}</div>}

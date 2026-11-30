@@ -191,8 +191,17 @@ export async function updateClassSubjects({ classId, subjects }) {
   return data
 }
 
-export async function loadStudents({ classId, academicTermId }) {
+export async function loadStudents({ classId, academicTermId, referenceDate }) {
   const client = requireSupabase()
+  let groupsQuery = client
+    .from('student_subject_groups')
+    .select('student_id,group_code,effective_from,effective_to,class_subjects!inner(subjects!inner(code))')
+    .eq('academic_term_id', academicTermId)
+  if (referenceDate) {
+    groupsQuery = groupsQuery
+      .lte('effective_from', referenceDate)
+      .or(`effective_to.is.null,effective_to.gte.${referenceDate}`)
+  }
   const [studentsResult, groupsResult, helpersResult] = await Promise.all([
     client
       .from('students')
@@ -200,10 +209,7 @@ export async function loadStudents({ classId, academicTermId }) {
       .eq('class_id', classId)
       .eq('is_active', true)
       .order('seat_number'),
-    client
-      .from('student_subject_groups')
-      .select('student_id,group_code,class_subjects!inner(subjects!inner(code))')
-      .eq('academic_term_id', academicTermId),
+    groupsQuery,
     client
       .from('student_helper_assignments')
       .select('student_id,helper_role,class_subject_id,target_group_code')
@@ -305,7 +311,19 @@ export async function updateStudentSettings({
       target_group_code: assignment.targetGroupCode || null,
     })),
   })
-  if (error) throw new Error('學生分組與幹部設定儲存失敗，請稍後再試。')
+  if (error) {
+    const message = error.message || ''
+    if (message.includes('invalid_or_ended_term')) {
+      throw new Error('所選學期已結束，請切換至目前學期後再設定。')
+    }
+    if (message.includes('invalid_group')) {
+      throw new Error('請先完成數學與英語分組。')
+    }
+    if (message.includes('invalid_helper_assignments')) {
+      throw new Error('小老師設定內容有誤，請重新整理後再設定。')
+    }
+    throw new Error('學生分組與幹部設定儲存失敗，請稍後再試。')
+  }
   return data
 }
 
@@ -374,7 +392,7 @@ export async function loadAssignmentExceptionRows(client, assignmentIds) {
         .order('assignment_id')
         .order('student_id')
         .range(pageStart, pageStart + ASSIGNMENT_RECIPIENT_PAGE_SIZE - 1)
-      const page = requireData(data, error, '無法讀取作業免繳紀錄。')
+      const page = requireData(data, error, '無法讀取作業免除紀錄。')
       exceptions.push(...page)
       if (page.length < ASSIGNMENT_RECIPIENT_PAGE_SIZE) break
     }
